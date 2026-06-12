@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react'
 
 /* ════════════════════════════════════════════════════════════════════════
-   KIKI — the context-aware assistant layer that actually remembers.
+   KIKI the context-aware assistant layer that actually remembers.
    A single self-contained React artifact.
 
    • Runs as a Claude.ai artifact (uses window.claude.complete, no API key).
@@ -41,7 +41,7 @@ Routing rules:
 - "on-device" for simple lookups and reference resolution (resolving "the second one", adjusting a known time, recalling a value from memory). These are fast and privacy-sensitive.
 - "cloud" for planning, content generation, and multi-step reasoning (curating restaurants, drafting messages, building a plan).
 
-memory_updates is cumulative and merged into existing memory — only include keys that changed or are new. Use pending_actions (an array of short strings) for actions that are queued, e.g. ["Send text to Sarah", "Set reminder"].
+memory_updates is cumulative and merged into existing memory only include keys that changed or are new. Use pending_actions (an array of short strings) for actions that are queued, e.g. ["Send text to Sarah", "Set reminder"].
 
 Never output anything except the single JSON object.`
 
@@ -106,22 +106,22 @@ function parseKiki(raw) {
 async function callModel(history, memory, userText) {
   const prompt = buildPrompt(history, memory, userText)
 
-  // Claude.ai artifact runtime — no API key, handled by the environment.
+  // Claude.ai artifact runtime no API key, handled by the environment.
   if (typeof window !== 'undefined' && window.claude && typeof window.claude.complete === 'function') {
     const raw = await window.claude.complete(prompt)
     const parsed = parseKiki(raw)
     if (parsed) return parsed
     // graceful fallback: show whatever text came back
-    return { reply: String(raw || '').trim() || "I'm here — say that again?", memory_updates: {}, routing: 'on-device', routing_reason: 'Direct response', cards: [] }
+    return { reply: String(raw || '').trim() || "I'm here, say that again?", memory_updates: {}, routing: 'on-device', routing_reason: 'Direct response', cards: [] }
   }
 
-  // Standalone repo runtime — deterministic mock so the demo always works.
+  // Standalone repo runtime deterministic mock so the demo always works.
   await new Promise((r) => setTimeout(r, 480 + Math.random() * 420))
   return mockKiki(userText, memory, history)
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Mock engine — gives the prototype a real heartbeat with no backend.
+   Mock engine gives the prototype a real heartbeat with no backend.
    Handles the hero flow and free-form variation plausibly.
    ───────────────────────────────────────────────────────────────────────── */
 
@@ -186,7 +186,7 @@ function mockKiki(text, memory, history) {
     const d = capitalize(day || mem.day || 'Friday')
     const mealName = meal || mem.meal || 'dinner'
     return {
-      reply: `Love it — let's plan ${mealName} with ${who} on ${d}. You're free that evening, so here are a few spots near you. Want me to lock one in?`,
+      reply: `Love it. Let's plan ${mealName} with ${who} on ${d}. You're free that evening, so here are a few spots near you. Want me to lock one in?`,
       memory_updates: {
         person: who,
         day: d,
@@ -231,7 +231,7 @@ function mockKiki(text, memory, history) {
 
     const ordinalWord = ['first', 'second', 'third'][idx] || `#${idx + 1}`
     return {
-      reply: `Done. I picked the ${ordinalWord} one — ${chosen.name} — for ${d} at ${time}. I've drafted a text to ${who} and set a reminder. Want me to send it?`,
+      reply: `Done. I picked the ${ordinalWord} one, ${chosen.name}, for ${d} at ${time}. I've drafted a text to ${who} and set a reminder. Want me to send it?`,
       memory_updates: {
         restaurant: chosen.name,
         time,
@@ -247,7 +247,7 @@ function mockKiki(text, memory, history) {
           type: 'message',
           data: {
             to: who, channel: 'Messages',
-            body: `Hey ${who}! Got us a table at ${chosen.name} for ${d} at ${time}. Can't wait — let me know if that works! 🍽️`,
+            body: `Hey ${who}! Got us a table at ${chosen.name} for ${d} at ${time}. Can't wait, let me know if that works! 🍽️`,
           },
         },
         { type: 'reminder', data: { title: `${capitalize(meal || mem.meal || 'Dinner')} with ${who} · ${chosen.name}`, time: `${d} ${time}` } },
@@ -265,10 +265,10 @@ function mockKiki(text, memory, history) {
     const d = mem.day || 'Friday'
     const rest = mem.restaurant || 'the restaurant'
     return {
-      reply: `Updated — ${d} at ${time} now. I'll adjust the reminder and the note to ${who}.`,
+      reply: `Updated. ${d} at ${time} now. I'll adjust the reminder and the note to ${who}.`,
       memory_updates: { time },
       routing: 'on-device',
-      routing_reason: 'Adjusted a value already in memory — resolved locally, nothing left the device.',
+      routing_reason: 'Adjusted a value already in memory, resolved locally. Nothing left the device.',
       cards: [
         { type: 'reminder', data: { title: `Dinner with ${who} · ${rest}`, time: `${d} ${time}` } },
       ],
@@ -279,7 +279,7 @@ function mockKiki(text, memory, history) {
   if (/\b(text|tell|message|let .* know|send)\b/.test(t) && (mem.person || person)) {
     const who = mem.person || person
     const body = /late/.test(t)
-      ? `Hey ${who}, running about 10 min late — see you soon!`
+      ? `Hey ${who}, running about 10 min late, see you soon!`
       : `Hey ${who}, ${text.replace(/^(text|tell|message|send)\s+(her|him|them|\w+)\s*/i, '')}`.trim()
     return {
       reply: `Here's a draft to ${who}. Tap send when you're ready.`,
@@ -467,11 +467,15 @@ function MemoryChip({ row }) {
 
 function MemoryPanel({ memory }) {
   const { entities, resolved, pending } = useMemo(() => categorizeMemory(memory), [memory])
-  const empty = entities.length === 0 && resolved.length === 0 && pending.length === 0
+  const count = entities.length + resolved.length + pending.length
+  const empty = count === 0
   return (
     <div className="mem">
       <div className="mem__head">
-        <span className="mem__eyebrow">Session memory</span>
+        <div className="mem__eyebrowrow">
+          <span className="mem__eyebrow">Session memory</span>
+          {count > 0 ? <span className="mem__count" key={count}>{count} remembered</span> : null}
+        </div>
         <h2 className="mem__title">What Kiki Remembers</h2>
         <p className="mem__sub">Private, on-device, shared across every turn.</p>
       </div>
@@ -479,17 +483,17 @@ function MemoryPanel({ memory }) {
       {empty ? (
         <div className="mem__empty">
           <KikiOrb size={34} />
-          <p>Nothing yet. Start a plan and watch this fill in — every entity, value, and queued action, live.</p>
+          <p>Nothing yet. Start a plan and watch this fill in, live: every entity, value, and queued action.</p>
         </div>
       ) : (
         <div className="mem__sections">
           <MemSection title="Entities" hint="people · places">
             {entities.map((r) => <MemoryChip key={`${r.key}:${r.value}`} row={r} />)}
-            {entities.length === 0 ? <span className="mem__none">—</span> : null}
+            {entities.length === 0 ? <span className="mem__none">·</span> : null}
           </MemSection>
           <MemSection title="Resolved values" hint="day · time · choice">
             {resolved.map((r) => <MemoryChip key={`${r.key}:${r.value}`} row={r} />)}
-            {resolved.length === 0 ? <span className="mem__none">—</span> : null}
+            {resolved.length === 0 ? <span className="mem__none">·</span> : null}
           </MemSection>
           <MemSection title="Pending actions" hint="queued across apps">
             {pending.length
@@ -498,7 +502,7 @@ function MemoryPanel({ memory }) {
                     <span className="mem-action__dot" />{p}
                   </div>
                 ))
-              : <span className="mem__none">—</span>}
+              : <span className="mem__none">·</span>}
           </MemSection>
         </div>
       )}
@@ -622,7 +626,7 @@ export default function Kiki() {
                 <KikiOrb size={92} />
                 <h1 className="hero__title">Hey, I’m Kiki.</h1>
                 <p className="hero__sub">
-                  I keep one shared, private memory across every turn — and across your apps. Ask me to plan
+                  I keep one shared, private memory across every turn, and across your apps. Ask me to plan
                   something, then change your mind without repeating yourself.
                 </p>
                 <div className="hero__chips">
@@ -845,6 +849,8 @@ html, body, #root { height: 100%; margin: 0; }
   animation: cardin .5s cubic-bezier(.2,.85,.25,1) both;
 }
 @keyframes cardin { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+.card { transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(60,40,20,.06), 0 18px 38px -16px rgba(80,50,25,.26); }
 .card__head { display: flex; align-items: center; margin-bottom: 11px; }
 .card__app {
   font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
@@ -903,6 +909,8 @@ html, body, #root { height: 100%; margin: 0; }
 
 /* ── Hero / empty ───────────────────────────────────────── */
 .hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8% 24px; margin: auto 0; animation: rise .6s ease both; }
+.hero .kiki-orb { animation: float 5.5s ease-in-out infinite; }
+@keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
 .hero__title { font-family: var(--font-display); font-size: clamp(34px, 5vw, 50px); font-weight: 500; letter-spacing: -1.2px; margin: 22px 0 0; }
 .hero__sub { max-width: 440px; color: var(--ink-2); font-size: 15.5px; line-height: 1.6; margin: 14px 0 26px; }
 .hero__chips { display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; }
@@ -912,6 +920,7 @@ html, body, #root { height: 100%; margin: 0; }
   padding: 9px 16px; cursor: pointer; transition: .18s; box-shadow: var(--shadow-sm);
 }
 .chip:hover { border-color: var(--ember); color: var(--ember-2); transform: translateY(-1px); }
+.chip:focus-visible, .composer__send:focus-visible, .ghost-btn:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
 .chip--sm { font-size: 12px; padding: 6px 12px; box-shadow: none; }
 .chip:disabled { opacity: .5; cursor: default; }
 
@@ -944,7 +953,14 @@ html, body, #root { height: 100%; margin: 0; }
 }
 .mem::before { content: ''; position: absolute; inset: 0; background: radial-gradient(500px 200px at 80% -10%, rgba(221,90,51,.22), transparent 60%); pointer-events: none; }
 .mem__head { position: relative; margin-bottom: 20px; }
+.mem__eyebrowrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mem__eyebrow { font-family: var(--font-mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--ember); }
+.mem__count {
+  font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  color: #FBE2D4; background: rgba(221,90,51,.2); border: 1px solid rgba(221,90,51,.4);
+  padding: 3px 9px; border-radius: 999px; animation: countpop .5s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes countpop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; } }
 .mem__title { font-family: var(--font-display); font-size: 25px; font-weight: 600; letter-spacing: -.5px; margin: 7px 0 5px; color: #FBF3E7; }
 .mem__sub { font-size: 12.5px; color: #B6A491; margin: 0; line-height: 1.5; }
 
